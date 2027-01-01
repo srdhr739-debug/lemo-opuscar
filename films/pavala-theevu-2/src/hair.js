@@ -1,0 +1,39 @@
+// Thick, slightly messy black hair: a few hundred sculpted locks that follow the scalp out from the crown.
+import * as THREE from 'three';
+import { clamp, lerp, rng, TAU } from './kit.js';
+const sm = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+export function dress(boy, { color = '#1b0f08' } = {}) {
+  const P = boy.all.skin.P, head = boy.rest.head, c = new THREE.Vector3(0, 0, 0), NT = 40, NP = 72, R = new Float32Array(NT * NP); let top = -1e9, n = 0;
+  const eye = boy.eyeY, v = new THREE.Vector3();
+  for (let i = 1; i < P.length; i += 3) top = Math.max(top, P[i]);
+  let z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > eye + .3) { z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); }
+  c.set(0, eye + .12, (z0 + z1) / 2);
+  const cell = (t, p) => [clamp(t / Math.PI * NT, 0, NT - 1.001), ((p / TAU + 2) % 1) * NP], ear = boy.earBox;
+  for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).sub(c); const r = v.length(); if (r > 2.2) continue; if (Math.abs(P[i]) > ear.x && P[i + 1] < ear.y) continue; const [a, b] = cell(Math.acos(v.y / r), Math.atan2(v.x, v.z)), k = Math.floor(a) * NP + Math.floor(b) % NP; R[k] = Math.max(R[k], r); }
+  for (let it = 0; it < 60; it++) for (let a = 0; a < NT; a++) for (let b = 0; b < NP; b++) if (!R[a * NP + b]) { let s = 0, m = 0; for (const [x, y] of [[a - 1, b], [a + 1, b], [a, b - 1], [a, b + 1]]) { if (x < 0 || x >= NT) continue; const q = R[x * NP + (y + NP) % NP]; if (q) { s += q; m++; } } if (m) R[a * NP + b] = s / m; }
+  for (let it = 0; it < 4; it++) { const Q = R.slice(); for (let a = 0; a < NT; a++) for (let b = 0; b < NP; b++) { let s = 0, m = 0; for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) { const aa = a + x; if (aa < 0 || aa >= NT) continue; s += Q[aa * NP + (b + y + NP) % NP]; m++; } R[a * NP + b] = s / m; } }
+  const rad = (t, p) => { const [a, b] = cell(t, p), a0 = Math.max(0, Math.floor(a - .5)), fa = clamp(a - .5 - a0), b0 = Math.floor(b - .5 + NP), fb = b - .5 + NP - b0, g = (x, y) => R[Math.min(NT - 1, x) * NP + y % NP]; return lerp(lerp(g(a0, b0), g(a0, b0 + 1), fb), lerp(g(a0 + 1, b0), g(a0 + 1, b0 + 1), fb), fa); };
+  const at = (t, p, h, o) => { const r = rad(t, p) + h; return o.set(Math.sin(t) * Math.sin(p), Math.cos(t), Math.sin(t) * Math.cos(p)).multiplyScalar(r).add(c); };
+  // hairline: how far down from the crown hair may root, by direction (0 = forehead, pi = nape)
+  const line = p => { const a = Math.abs(((p + Math.PI) % TAU + TAU) % TAU - Math.PI), q = [[0, .74], [.35, .76], [.62, .90], [.85, 1.02], [1.05, 1.10], [1.22, 1.52], [1.42, 1.50], [1.6, 1.28], [2.0, 1.42], [2.35, 1.86], [3.15, 2.02]]; for (let i = 1; i < q.length; i++) if (a <= q[i][0]) return lerp(q[i - 1][1], q[i][1], sm(q[i - 1][0], q[i][0], a)); return 2; };
+  const pos = [], nor = [], uv = [], idx = [], col = [], r = rng(77), A = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), X = new THREE.Vector3(), w = new THREE.Vector3();
+  const crownT = .42, crownP = Math.PI - .25; // the whorl sits behind the top
+  const crown = new THREE.Vector3(Math.sin(crownT) * Math.sin(crownP), Math.cos(crownT), Math.sin(crownT) * Math.cos(crownP));
+  const SEG = 11, SEC = 7;
+  const lock = (t, p, len, wid, lift, flick, tone, side, base) => { const d = new THREE.Vector3(Math.sin(t) * Math.sin(p), Math.cos(t), Math.sin(t) * Math.cos(p)), pts = []; const swirl = .35 + .5 * r(), wob = (r() - .5) * .9, H0 = base;
+    for (let i = 0; i <= SEG; i++) { const s = i / SEG, tt = Math.acos(clamp(d.y, -1, 1)), pp = Math.atan2(d.x, d.z); const front = sm(.2, .9, d.z) * sm(-.2, .5, d.y); const h = H0 + lift * Math.sin(Math.PI * clamp(s * .78 + .06)) + flick * s * s * (1 + front * .9); pts.push(at(tt, pp, h, new THREE.Vector3()));
+      // direction on the sphere: away from the crown, turned by the whorl, fringe swept to his left
+      T.copy(d).sub(w.copy(crown)); T.addScaledVector(d, -T.dot(d)).normalize(); X.copy(d).cross(T); T.addScaledVector(X, swirl * (1 - front) * .5 + wob * (.3 + s * .7) ); T.addScaledVector(w.set(1, .10, .1), front * (.75 + side)); T.y -= (1 - front) * .35; T.addScaledVector(d, -T.dot(d)).normalize(); d.addScaledVector(T, len / SEG / 1.25).normalize(); }
+    const o = pos.length / 3; for (let i = 0; i <= SEG; i++) { const s = i / SEG; A.copy(pts[Math.max(0, i - 1)]); B.copy(pts[Math.min(SEG, i + 1)]); T.copy(B).sub(A).normalize(); N.copy(pts[i]).sub(c).normalize(); N.addScaledVector(T, -N.dot(T)).normalize(); X.copy(T).cross(N);
+      const ww = wid * Math.pow(Math.sin(Math.PI * clamp(.14 + s * .86)), .62) * (1 - s * .25), th = ww * .42; for (let k = 0; k < SEC; k++) { const a = k / (SEC - 1) * Math.PI, x = Math.cos(a), y = Math.sin(a), ridge = 1 + .16 * Math.cos(a * 6); w.copy(pts[i]).addScaledVector(X, x * ww).addScaledVector(N, (y * ridge - .35) * th); pos.push(w.x - head.x, w.y - head.y, w.z - head.z); w.copy(X).multiplyScalar(x * .9).addScaledVector(N, y + .15).normalize(); nor.push(w.x, w.y, w.z); uv.push(k / (SEC - 1) * 1.0, s * len * .9); const l = tone * lerp(.55, 1.15, s) * lerp(.7, 1, y); col.push(l, l, l); } }
+    for (let i = 0; i < SEG; i++) for (let k = 0; k < SEC - 1; k++) { const a = o + i * SEC + k, b = a + SEC; idx.push(a, b, a + 1, a + 1, b, b + 1); } n++; };
+  for (let layer = 0; layer < 3; layer++) { const N0 = [420, 380, 250][layer]; for (let i = 0; i < N0; i++) { const y = 1 - (i + .5) / N0 * 1.62, t = Math.acos(y) + (r() - .5) * .07, p = (i * 2.39996 + layer) % TAU + (r() - .5) * .1, L = line(p), a = Math.abs(((p + Math.PI) % TAU + TAU) % TAU - Math.PI); if (t > L - .02 || t < 0) continue;
+    const up = sm(1.35, .55, t), edge = sm(.25, .0, L - t), fr = sm(1.0, .5, a); lock(t, p, lerp(.30, .95, up) * (.8 + r() * .5) * (fr && edge ? .95 : 1), lerp(.085, .165, up) * (.8 + r() * .5), lerp(.03, .24, up) * (.6 + layer * .35), lerp(.02, .10, up) * r() * layer, .75 + r() * .6, (r() - .5) * .8, .015 + layer * lerp(.02, .075, up)); } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const g = cv.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 260; i++) { const x = r() * 256, l = r() * 255 | 0; g.strokeStyle = `rgba(${l},${l},${l},.45)`; g.lineWidth = 1 + r() * 3; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 6, 80, x - 6, 170, x, 256); g.stroke(); } const bt = new THREE.CanvasTexture(cv); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.anisotropy = 8;
+  const m = new THREE.MeshPhysicalMaterial({ color, vertexColors: true, envMapIntensity: .15, roughness: .5, roughnessMap: bt, bumpMap: bt, bumpScale: 1.6, sheen: .2, sheenColor: new THREE.Color('#5a3a2a'), sheenRoughness: .45, side: THREE.DoubleSide, specularIntensity: .45, specularColor: new THREE.Color('#ffdcc0') });
+  const mesh = new THREE.Mesh(geo, m); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; boy.B.head.add(mesh);
+  // dark scalp under the locks
+  const cg = new THREE.SphereGeometry(1, 72, 40), cp = cg.attributes.position, al = []; for (let i = 0; i < cp.count; i++) { v.set(cp.getX(i), cp.getY(i), cp.getZ(i)); const t = Math.acos(clamp(v.y, -1, 1)), p = Math.atan2(v.x, v.z), L = line(p); at(Math.min(t, L), p, .012 * sm(0, .15, L - t) - .01, w); cp.setXYZ(i, w.x - head.x, w.y - head.y, w.z - head.z); } cg.computeVertexNormals(); const cap = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: '#0d0908', roughness: .9 })); cap.receiveShadow = true; boy.B.head.add(cap);
+  boy.hair = mesh; return boy;
+}
