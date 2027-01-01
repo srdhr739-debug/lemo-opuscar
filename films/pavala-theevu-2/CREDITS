@@ -3,10 +3,10 @@ Everything in this film is modelled, lit and animated in code (three.js). Assets
 - Hero body, face shapes, skeleton, eyelashes, eyebrows, teeth, clothes and base skin textures: MakeHuman (makehuman.org), (c) MakeHuman team, from the npm package makehuman-data; reshaped, recoloured and re-proportioned for this film. MakeHuman releases exported characters under CC0. The data itself is not part of this repository: run tools/char.py on the package to rebuild src/assets/boy.*.
 - three.js (MIT)
 - Baloo Thambi 2 (Ek Type), SIL Open Font License 1.1: src/assets/TAMIL-FONT-LICENSE.txt
-- Score and effects: original, made in code with the VSCO 2 Community Edition samples (Versilian Studios, CC0)
+- Score and effects: original, synthesised entirely in code for this film (audio/score.py); no samples or loops
 - Voice-over: supplied by the channel
 
 Hair, the islet, the sea, reef, bridge, train, birds and storm are original code.
 The scenes are an illustration, not footage; facts and sources are in FACTS.md.
 
-To rebuild: start a project with the animation kit's template (kit.js, premium.js with its `U` exported, render.mjs, fonts), copy these files over it, run tools/char.py and audio/mix.py, then build.mjs and render.mjs.
+To rebuild: start a project with the animation kit's template (kit.js, premium.js with its `U` exported, render.mjs, fonts), copy these files over it, run tools/char.py and audio/score.py, then build.mjs and render.mjs.
